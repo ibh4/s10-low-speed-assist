@@ -1,0 +1,35 @@
+diff --git a/src/S10_sdk_deploy/run_policy/s10_policy_runner.hpp b/src/S10_sdk_deploy/run_policy/s10_policy_runner.hpp
+index b32fe3d..942658a 100644
+--- a/src/S10_sdk_deploy/run_policy/s10_policy_runner.hpp
++++ b/src/S10_sdk_deploy/run_policy/s10_policy_runner.hpp
+@@ -200,11 +200,29 @@ public:
+         return VecXf(action_map);  // 返回一个Eigen向量的副本
+     }
+ 
++    // 正向低速死区补偿（部署层）。
++    // 0 与负向命令、带外速度完全保持原版行为。
++    // X：0..0.05 线性抬升到 0.07，0.05..0.07 保持 0.07，0.07 处与恒等映射连续。
++    // Y/YAW：0..0.02 线性抬升，0.02..0.12 保持目标值，0.12..0.20 过渡回原值。
++    // 0.05 输入校准到各轴实测刚好产生目标低速的 scale（X 0.07 / Y 0.56 / YAW 0.60）。
++    static float LowSpeedAssist(float v, float target, float plateau, float band, bool proportional) {
++        if (v <= 1e-6f || v >= band) return v;
++        if (!proportional) {
++            if (v <= 0.02f) return target * (v / 0.02f);
++            if (v <= plateau) return target;
++            return target + (v - plateau) * ((band - target) / (band - plateau));
++        }
++        return v <= 0.05f ? target * (v / 0.05f) : target;
++    }
++
+     RobotAction getRobotAction(const RobotBasicState &ro, const UserCommand &uc) {
+ 
+         Vec3f base_omgea = ro.base_omega * omega_scale_;
+         Vec3f projected_gravity = ro.base_rot_mat.inverse() * gravity_direction;
+-        Vec3f command = Vec3f(uc.forward_vel_scale * 1.5, uc.side_vel_scale * 0.5, uc.turnning_vel_scale * 0.6);
++        float x_eff = LowSpeedAssist(uc.forward_vel_scale, 0.07f, 0.05f, 0.07f, true);
++        float y_eff = LowSpeedAssist(uc.side_vel_scale, 0.56f, 0.12f, 0.20f, false);
++        float yaw_eff = LowSpeedAssist(uc.turnning_vel_scale, 0.60f, 0.12f, 0.20f, false);
++        Vec3f command = Vec3f(x_eff * 1.5f, y_eff * 0.5f, yaw_eff * 0.6f);
+ 
+         for (int i = 0; i < action_dim; ++i){
+             joint_pos_rl(i) = ro.joint_pos(robot2policy_idx[i]);
