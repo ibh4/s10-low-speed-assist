@@ -8,7 +8,8 @@
 - 策略：官方 `policy.onnx`，未改权重
 - 改动：`src/S10_sdk_deploy/run_policy/s10_policy_runner.hpp`，1 个文件，**+19 / −1**
 - 补丁：`solution_low_speed_assist_v2.diff`（已在基线 `git apply --check` 通过，干净 worktree 35 s 编译通过）
-- 仓库/PR：`[待填：自建仓库或 PR 链接]`
+- 仓库：https://github.com/ibh4/s10-low-speed-assist
+  （复现材料、图表、补丁与完整数据包：见仓库 Releases `v2.0`）
 - 保留原版策略权重、PD 参数、控制周期和动作输出；只在用户命令层做低速段标定。
 
 ## 二、问题复现
